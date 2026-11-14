@@ -606,7 +606,7 @@ RECIPES = {
 
 # Items worth upcycling in a pure recycler loop (one that just recycles the item back into itself), with the
 # crafting time the recycler's time is derived from. Neither has a recipe the recycler reverses.
-LOOP_ITEMS = {"tungsten-ore": 1.0, "biter-egg": 10.0}
+LOOP_ITEMS = {"tungsten-ore": 1.0, "biter-egg": 10.0, "uranium-238": 12.0}  # U-238: uranium processing's 12 s
 
 RECYCLE_YIELD = 0.25
 RECYCLE_TIME_FACTOR = 1 / 16
