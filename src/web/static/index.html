@@ -27,6 +27,9 @@
       <button class="tab" data-tab="pipechain" role="tab">
         <img src="/static/icons/pipe_to_ground.png" alt=""> Lava → iron plate chain
       </button>
+      <button class="tab" data-tab="platform" role="tab">
+        <img src="/static/icons/thruster.png" alt=""> Space platform
+      </button>
     </nav>
 
     <!-- Assembler → recycler loop -->
@@ -213,6 +216,64 @@
       </div>
     </section>
 
+    <!-- Space platform designer -->
+    <section class="tab-panel" id="tab-platform">
+      <form class="panel inputs" id="form-platform">
+        <h2>Your design</h2>
+        <div class="presets">Presets:
+          <button type="button" class="btn small" data-platform="14,60,3">14 wide, 3 thrusters</button>
+          <button type="button" class="btn small" data-platform="22,60,5">22 wide, 5 thrusters</button>
+        </div>
+        <fieldset class="inset">
+          <legend><img src="/static/icons/space_platform_foundation.png" alt=""> Platform</legend>
+          <label>Width (tiles) <input type="number" name="width" min="8" max="1000" value="14"></label>
+          <label>Length (tiles) <input type="number" name="hull_length" min="13" max="1000" value="60"></label>
+          <label>Thrusters <input type="number" name="thrusters" min="1" value="3"></label>
+          <p class="hint" id="platform-fit"></p>
+        </fieldset>
+        <fieldset class="inset">
+          <legend><img src="/static/icons/thruster.png" alt=""> Thrusters</legend>
+          <label>Type
+            <span class="with-icon"><img class="thruster-icon" alt=""><select name="thruster_type"></select></span>
+          </label>
+          <label>Quality <span class="quality-picker" data-name="thruster_quality"></span></label>
+          <label>Fill level (%) <input type="number" name="fill" min="10" max="100" step="any" value="100"></label>
+          <p class="hint" id="fill-hint"></p>
+        </fieldset>
+        <fieldset class="inset">
+          <legend>Route and comparison</legend>
+          <label>Route <select name="route"></select></label>
+          <label>Old 2.0 drag rules <select name="show_old"><option value="1">Show</option><option value="0">Hide</option></select></label>
+          <input type="hidden" name="pinned">
+          <div class="btn-row">
+            <button type="button" class="btn small" id="pin-platform">Pin this design to compare</button>
+            <button type="button" class="btn small" id="unpin-platform" hidden>Unpin</button>
+          </div>
+        </fieldset>
+
+        <h2>Optimiser</h2>
+        <fieldset class="inset">
+          <legend><img src="/static/icons/space_platform_hub.png" alt=""> Goal and limits</legend>
+          <label>Goal <select name="mode">
+            <option value="area">Fastest for my build area</option>
+            <option value="speed">Smallest for my target speed</option>
+          </select></label>
+          <label>Build area (tiles) <input type="number" name="usable_tiles" min="0" max="100000" value="700"></label>
+          <label id="target-speed">Target speed (km/s) <input type="number" name="target_speed" min="1" step="any" value="250"></label>
+          <label>Widest allowed (tiles) <input type="number" name="max_width" min="8" max="200" value="60"></label>
+          <label>Shortest allowed (tiles) <input type="number" name="min_length" min="13" max="1000" value="25"></label>
+          <label>Most thrusters <input type="number" name="max_thrusters" min="1" placeholder="no limit"></label>
+          <label>Free tiles beside thrusters <input type="number" name="edge_margin" min="0" value="2"></label>
+          <p class="hint">Build area is the room you need for everything except the hub and thrusters. Uses the thruster type, quality and fill level above.</p>
+        </fieldset>
+      </form>
+
+      <div class="panel results">
+        <div id="results-platform"><h2>Results</h2></div>
+        <div id="results-platform-optimiser"></div>
+      </div>
+    </section>
+
   </main>
 
   <footer>
@@ -220,6 +281,8 @@
     Flows are steady-state averages.
   </footer>
 
+  <script src="/static/charts.js"></script>
+  <script src="/static/platform.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

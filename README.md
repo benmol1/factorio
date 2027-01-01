@@ -116,6 +116,37 @@ For example, toolbelt equipment with carbon fiber as the critical ingredient, 10
 48/6/2/2/1 assembling machine 3s (Legendary for the first three tiers, Normal after), 4 quality
 modules each and 10 Legendary recyclers gives **≈19.4 legendary carbon fiber per minute**.
 
+#### Space platform designer
+
+The **Space platform** tab works out the speed, acceleration, trip times and fuel use of a rectangular platform with
+one row of thrusters, and searches for better shapes. It updates as you type.
+
+Version 2.1.21 changed what slows a platform down. The game evaluates this every tick (thrust in kN, weight in kg, width
+in tiles, speed in km/tick), from [`utility-constants.lua`](https://github.com/wube/factorio-data/blob/master/core/prototypes/utility-constants.lua):
+
+| Version | Drag |
+|---------|------|
+| Up to 2.1.20 | `(1500 · speed² + 1500 · speed) · width / 2 + 10000` |
+| 2.1.21 on | `90 · speed² · (weight / 200)^0.8 + 10000` |
+
+Acceleration is `(thrust / (1 + weight / 10⁷) − drag) / weight / 60` in both. Weight is 200 kg per foundation tile plus
+40 t for the hub; buildings and cargo add nothing. So width no longer matters by itself: top speed comes from having
+many thrusters and few tiles.
+
+The optimiser takes the **build area** you need (tiles besides the hub and thrusters) and either finds the fastest shape
+or the smallest one that reaches a target speed. Use the width and length limits to keep the shape practical, because
+without them wide and short always wins.
+
+- **Thruster types:** the standard thruster, and the fusion thruster from the
+  [Planet Vesta](https://mods.factorio.com/mod/skewer_planet_vesta) mod. Add others to `THRUSTERS` in `physics.py`. Thrust
+  scales with the fluids' `fuel_value`, so copy that as well as the performance points.
+- **Asteroid exposure is an estimate**, not a game formula: width × speed, where 1× is 14 wide at 100 km/s.
+- **Trips** start from a standstill with thrusters on all the way, and include the 10 km/s pull of planets.
+- **Not modelled:** stacked thruster rows, cut-outs in the platform, and how long the thrusters take to fill.
+
+The physics is in [`physics.py`](src/space_platform/physics.py) and the search in
+[`optimiser.py`](src/space_platform/optimiser.py).
+
 #### Adding recipes
 
 Recipes live in [`src/web/recipes.py`](src/web/recipes.py), with data from the
@@ -376,8 +407,12 @@ factorio/
 │   ├── utils.py                    # tiers, constants, probability + production matrices
 │   ├── pure_recycler_loop.py       # recycler-only loop simulation
 │   └── assembler_recycler_loop.py  # assembler → recycler loop simulation
+├── src/space_platform/
+│   ├── physics.py                  # platform speed, acceleration, trips and fuel (2.0 and 2.1 rules)
+│   └── optimiser.py                # best shapes for a build area or target speed
 ├── src/web/
 │   ├── app.py                      # FastAPI app + JSON API
+│   ├── platform_api.py             # space platform API routes
 │   ├── game_data.py                # machine/module stats (game terms → simulation inputs)
 │   ├── recipes.py                  # recipe + item library from the Factorio wiki
 │   └── static/                     # single-page frontend + Wube icons

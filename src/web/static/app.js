@@ -156,7 +156,7 @@ function initForms() {
 
   // Tabs
   $$(".tab").forEach((tab) => tab.addEventListener("click", () => showTab(tab.dataset.tab)));
-  if (["#recycler", "#pipechain"].includes(location.hash)) showTab(location.hash.slice(1));
+  if (["#recycler", "#pipechain", "#platform"].includes(location.hash)) showTab(location.hash.slice(1));
 
   $("#form-pipechain").addEventListener("submit", (e) => { e.preventDefault(); calculatePipeChain(); });
   const recyclerForm = $("#form-recycler");
@@ -837,13 +837,14 @@ fetch("/api/game-data")
         updateMachine();
       },
     });
-    if (!restored) PRESETS.u238();
+    if (!restored) PRESETS.holmium();
     // Event-driven saves can miss the last programmatic edits, so save the final state explicitly
     saveState(recyclerForm);
     saveState(assemblerForm);
     const chainForm = $("#form-pipechain");
     if (!restoreForm(chainForm)) setQuality($(".quality-picker[data-name=min_plate_tier]", chainForm), 1);
     saveState(chainForm);
+    initPlatform();
     calculatePipeChain();
     calculateRecycler();
     calculateAssembler();
