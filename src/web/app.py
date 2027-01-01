@@ -28,6 +28,8 @@ from src.web.game_data import (
     machine_speed,
     recycler_speed,
 )
+from src.web.platform_api import route_data
+from src.web.platform_api import router as platform_router
 from src.web.recipes import RECIPES
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -141,6 +143,7 @@ class PipeChainRequest(BaseModel):
 
 app = FastAPI(title="Factorio Quality Loop Simulator")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.include_router(platform_router)
 
 
 @app.get("/")
@@ -151,8 +154,8 @@ def index() -> FileResponse:
 
 @app.get("/api/game-data")
 def get_game_data() -> dict:
-    """Machine and module stats for the frontend's dropdowns."""
-    return game_data()
+    """Machine and module stats, and space routes, for the frontend's dropdowns."""
+    return {**game_data(), "routes": route_data()}
 
 
 def _recycler_stats(recycler: RecyclerSetup) -> tuple[float, float]:
