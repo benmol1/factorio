@@ -137,6 +137,9 @@ The optimiser takes the **build area** you need (tiles besides the hub and thrus
 or the smallest one that reaches a target speed. Use the width and length limits to keep the shape practical, because
 without them wide and short always wins.
 
+- **Thruster types:** the standard thruster, and the fusion thruster from the
+  [Planet Vesta](https://mods.factorio.com/mod/skewer_planet_vesta) mod. Add others to `THRUSTERS` in `physics.py`. Thrust
+  scales with the fluids' `fuel_value`, so copy that as well as the performance points.
 - **Asteroid exposure is an estimate**, not a game formula: width × speed, where 1× is 14 wide at 100 km/s.
 - **Trips** start from a standstill with thrusters on all the way, and include the 10 km/s pull of planets.
 - **Not modelled:** stacked thruster rows, cut-outs in the platform, and how long the thrusters take to fill.

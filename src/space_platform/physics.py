@@ -28,7 +28,8 @@ HUB_SIZE = 8  # tiles, square
 QUALITY_MULTIPLIERS = [1.0, 1.3, 1.6, 1.9, 2.5]
 
 BASE_FLUID_RATE = 60  # units/s of fuel, and the same of oxidizer, at 100% usage and normal quality
-THRUST_PER_FLUID = 100_000 / TICKS_PER_SECOND  # kN per unit/s, in the per-tick units of the game's expression
+# Thrust in the game's expression (kN, per tick) is the joules of fuel and oxidizer burned that tick, times efficiency
+THRUST_PER_KW = 1000 / TICKS_PER_SECOND
 
 STATIC_DRAG = 10_000  # kN
 WEIGHT_PENALTY_SCALE = 10_000_000  # kg
@@ -40,7 +41,7 @@ class PerformancePoint:
 
     fill: float
     usage: float  # fluid use relative to BASE_FLUID_RATE
-    efficiency: float  # thrust per unit of fluid, relative to a nearly empty Space Age thruster
+    efficiency: float  # share of the fluids' energy that becomes thrust
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,7 @@ class ThrusterType:
     icon: str
     fuel: str
     oxidizer: str
+    fuel_value: int  # kJ in a unit of fuel, and the same in a unit of oxidizer
     width: int  # tiles
     length: int  # tiles of foundation; the exhaust south of it has to be empty space
     low: PerformancePoint
@@ -75,7 +77,7 @@ class ThrusterType:
         return 0.0 if fill <= 0 else self._between(fill, self.low.usage, self.high.usage)
 
     def efficiency(self, fill: float) -> float:
-        """Thrust per unit of fluid, relative to a nearly empty Space Age thruster."""
+        """Share of the fluids' energy that becomes thrust."""
         return self._between(fill, self.low.efficiency, self.high.efficiency)
 
     def max_in_row(self, platform_width: int, margin: int = 0) -> int:
@@ -91,10 +93,24 @@ THRUSTERS: dict[str, ThrusterType] = {
         icon="thruster",
         fuel="Thruster fuel",
         oxidizer="Thruster oxidizer",
+        fuel_value=50,
         width=4,
         length=5,
         low=PerformancePoint(fill=0.1, usage=0.1, efficiency=1.0),
         high=PerformancePoint(fill=0.8, usage=2.0, efficiency=0.51),
+    ),
+    # Planet Vesta mod (skewer_planet_vesta 2.1.29), prototypes/fusion_thruster.lua and fluid-gases.lua, with the
+    # startup setting that restores the original, stronger version off
+    "vesta-fusion-thruster": ThrusterType(
+        "Fusion thruster",
+        icon="fusion_thruster",
+        fuel="Plasma fuel",
+        oxidizer="Fluorofuel",
+        fuel_value=1000,
+        width=3,
+        length=3,
+        low=PerformancePoint(fill=0.1, usage=0.07, efficiency=1.0),
+        high=PerformancePoint(fill=0.8, usage=1.2, efficiency=0.5),
     ),
 }
 
@@ -159,13 +175,14 @@ class Design:
 
     @property
     def efficiency(self) -> float:
-        """Thrust per unit of fluid, relative to a nearly empty Space Age thruster."""
+        """Share of the fluids' energy that becomes thrust."""
         return self.thruster_type.efficiency(self.fill)
 
     @property
     def thrust(self) -> float:
         """Total thrust in the units of the game's expression: kN, applied per tick (so 1/60 of the in-game figure)."""
-        return self.fluid_rate * self.efficiency * THRUST_PER_FLUID
+        power = self.fluid_rate * 2 * self.thruster_type.fuel_value  # kW, from the fuel and the oxidizer
+        return power * self.efficiency * THRUST_PER_KW
 
 
 def _log_cosh(x):

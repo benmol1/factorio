@@ -32,6 +32,23 @@ def test_thruster_matches_wiki_table(quality, fill, giganewtons, fluid):
     assert d.fluid_rate == pytest.approx(fluid, abs=0.005)
 
 
+@pytest.mark.parametrize(("quality", "giganewtons", "fluid"), [(0, 72, 72), (4, 180, 180)])
+def test_fusion_thruster_matches_in_game_figures(quality, giganewtons, fluid):
+    """Maximum thrust matches the game, which shows 72 GN and 179 GN (it seems to round down)."""
+    d = Design(14, 60, 1, quality, thruster="vesta-fusion-thruster")
+    assert d.thrust * 60 / 1e6 == pytest.approx(giganewtons)
+    assert d.fluid_rate == pytest.approx(fluid)
+
+
+def test_evaluate_api_compares_thruster_types():
+    """A fusion design and a standard one can be compared, and fusion is faster."""
+    shape = {"width": 14, "length": 60, "thrusters": 3}
+    designs = [{**shape, "thruster": "vesta-fusion-thruster"}, shape]
+    fusion, standard = client.post("/api/platform/evaluate", json={"designs": designs}).json()["designs"]
+    assert fusion["usable_tiles"] == standard["usable_tiles"] + 3 * (20 - 9)
+    assert fusion["rules"]["2.1"]["top_speed"] > 3 * standard["rules"]["2.1"]["top_speed"]
+
+
 def test_old_rules_match_wiki_worked_example():
     """17 wide, 1002.8 t, 4 legendary thrusters: 469.73 km/s shown in the first half, so 479.73 before gravity."""
 
