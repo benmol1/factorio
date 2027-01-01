@@ -28,7 +28,7 @@ from src.web.game_data import (
     machine_speed,
     recycler_speed,
 )
-from src.web.platform_api import route_data
+from src.web.platform_api import route_data, thruster_data
 from src.web.platform_api import router as platform_router
 from src.web.recipes import RECIPES
 
@@ -154,8 +154,8 @@ def index() -> FileResponse:
 
 @app.get("/api/game-data")
 def get_game_data() -> dict:
-    """Machine and module stats, and space routes, for the frontend's dropdowns."""
-    return {**game_data(), "routes": route_data()}
+    """Machine and module stats, space routes and thrusters, for the frontend's dropdowns."""
+    return {**game_data(), "routes": route_data(), "thrusters": thruster_data()}
 
 
 def _recycler_stats(recycler: RecyclerSetup) -> tuple[float, float]:

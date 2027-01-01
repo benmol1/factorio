@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.space_platform.optimiser import Constraints, candidates, compact, fastest, smallest_for_speed
-from src.space_platform.physics import ROUTES, Design, Motion, Rules, max_thrusters, trip_time
+from src.space_platform.physics import ROUTES, THRUSTERS, Design, Motion, Rules, trip_time
 from src.web.app import app
 
 client = TestClient(app)
@@ -84,8 +84,8 @@ def test_time_to_inverts_speed():
 
 def test_margin_gives_familiar_layouts():
     """A 2-tile margin fits 3 thrusters on 14 tiles and 5 on 22."""
-    assert max_thrusters(14, 2) == 3
-    assert max_thrusters(22, 2) == 5
+    assert THRUSTERS["thruster"].max_in_row(14, 2) == 3
+    assert THRUSTERS["thruster"].max_in_row(22, 2) == 5
 
 
 def test_candidates_meet_constraints():
@@ -141,7 +141,9 @@ def test_evaluate_api_handles_platform_that_cannot_move():
     assert rules["trips"]["nauvis-gleba"]["time"] is None
 
 
-@pytest.mark.parametrize("bad", [{"width": 14, "thrusters": 4}, {"width": 7}, {"length": 10}, {"fill": 0}])
+@pytest.mark.parametrize(
+    "bad", [{"width": 14, "thrusters": 4}, {"width": 7}, {"length": 10}, {"fill": 0}, {"thruster": "warp-drive"}]
+)
 def test_evaluate_api_rejects_unbuildable(bad):
     """Designs that can't be built are rejected with a message."""
     assert client.post("/api/platform/evaluate", json={"designs": [bad]}).status_code == 422

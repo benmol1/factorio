@@ -233,9 +233,12 @@
         </fieldset>
         <fieldset class="inset">
           <legend><img src="/static/icons/thruster.png" alt=""> Thrusters</legend>
+          <label>Type
+            <span class="with-icon"><img class="thruster-icon" alt=""><select name="thruster_type"></select></span>
+          </label>
           <label>Quality <span class="quality-picker" data-name="thruster_quality"></span></label>
           <label>Fill level (%) <input type="number" name="fill" min="10" max="100" step="any" value="100"></label>
-          <p class="hint">How full the emptier of a thruster's two tanks is. 80% and up is full thrust; lower is slower but uses less fuel per km.</p>
+          <p class="hint" id="fill-hint"></p>
         </fieldset>
         <fieldset class="inset">
           <legend>Route and comparison</legend>
@@ -261,7 +264,7 @@
           <label>Shortest allowed (tiles) <input type="number" name="min_length" min="13" max="1000" value="25"></label>
           <label>Most thrusters <input type="number" name="max_thrusters" min="1" placeholder="no limit"></label>
           <label>Free tiles beside thrusters <input type="number" name="edge_margin" min="0" value="2"></label>
-          <p class="hint">Build area is the room you need for everything except the hub and thrusters. Uses the thruster quality and fill level above.</p>
+          <p class="hint">Build area is the room you need for everything except the hub and thrusters. Uses the thruster type, quality and fill level above.</p>
         </fieldset>
       </form>
 

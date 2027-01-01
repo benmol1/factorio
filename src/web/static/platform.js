@@ -4,7 +4,6 @@
 
 const NEW_RULES = "2.1";
 const OLD_RULES = "2.0";
-const THRUSTER_WIDTH = 4;
 // Colour follows the thing being shown: this design, the old rules, and the pinned design
 const COLOUR = { design: "var(--s1)", old: "var(--s2)", pinned: "var(--s3)" };
 
@@ -23,6 +22,7 @@ function duration(seconds) {
 function initPlatform() {
   const form = $("#form-platform");
   for (const [key, r] of Object.entries(GAME.routes)) form.route.append(el("option", { value: key }, `${r.name} (${count(r.length)} km)`));
+  for (const [key, t] of Object.entries(GAME.thrusters)) form.elements.thruster_type.append(el("option", { value: key }, t.name));
   restoreForm(form);
 
   let timer;
@@ -58,12 +58,23 @@ function platformDesign(form) {
     width: n("width"),
     length: n("hull_length"),
     thrusters: n("thrusters"),
+    thruster: form.elements.thruster_type.value,
     quality: getQuality($(".quality-picker", form)),
     fill: n("fill") / 100,
   };
 }
 
-const designName = (d) => `${d.width}×${d.length}, ${d.thrusters} thruster${d.thrusters === 1 ? "" : "s"}`;
+// Designs pinned before there was a choice of thruster have no type
+const thrusterType = (d) => GAME.thrusters[d.thruster ?? "thruster"];
+const plural = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+const designName = (d) => `${d.width}×${d.length}, ${plural(d.thrusters, thrusterType(d).name.toLowerCase())}`;
+
+function fillHint(type) {
+  const trend = type.high.efficiency < type.low.efficiency
+    ? "Running it lower is slower but uses less fuel per km."
+    : "This type gets more thrust out of each unit of fuel the fuller it is.";
+  return `How full the emptier of a thruster's two tanks is. ${pct(type.high.fill, 0)}${type.high.fill < 1 ? " and up" : ""} is full thrust. ${trend}`;
+}
 
 // Like `post`, but keeps the last results on screen while it waits
 async function postQuietly(url, body, out) {
@@ -88,7 +99,10 @@ async function updatePlatform() {
   const design = platformDesign(form);
   const pinned = field("pinned").value ? JSON.parse(field("pinned").value) : null;
   const margin = Number(field("edge_margin").value);
-  const fits = Math.max(0, Math.floor((design.width - margin) / THRUSTER_WIDTH));
+  const type = thrusterType(design);
+  $(".thruster-icon", form).src = ICON(type.icon);
+  $("#fill-hint").textContent = fillHint(type);
+  const fits = Math.max(0, Math.floor((design.width - margin) / type.width));
   $("#platform-fit").textContent = `${fits} thruster${fits === 1 ? "" : "s"} fit across ${design.width} tiles with ${margin} left free.`;
   $("#unpin-platform").hidden = !pinned;
   $("#target-speed").hidden = field("mode").value !== "speed";
@@ -106,6 +120,7 @@ async function updatePlatform() {
       mode: field("mode").value,
       usable_tiles: Number(field("usable_tiles").value),
       target_speed: Number(field("target_speed").value),
+      thruster: design.thruster,
       quality: design.quality,
       fill: design.fill,
       edge_margin: margin,
@@ -127,6 +142,7 @@ function renderPlatform(data, design, pinned, showOld, route, out) {
   const old = d.rules[OLD_RULES];
   const pin = p?.rules[NEW_RULES];
   const trip = now.trips[route];
+  const type = thrusterType(design);
   const perKm = (t) => (t.fuel === null ? "–" : fmt(t.fuel / GAME.routes[route].length, 1));
 
   const card = (label, value, unit, oldText, pinText, note = "") => `
@@ -146,7 +162,7 @@ function renderPlatform(data, design, pinned, showOld, route, out) {
       ${card("Time to 90% of top speed", now.time_to_90 === null ? "–" : fmt(now.time_to_90, 0), "s", seconds(old.time_to_90), pin && seconds(pin.time_to_90))}
       ${card("Weight", count(d.weight / 1000), "t", "", p && tonnes(p.weight), `${count(d.tiles)} tiles, ${count(d.usable_tiles)} usable`)}
       ${card("Thrust", fmt(d.thrust_mn / 1000, 1), "GN", "", p && `${fmt(p.thrust_mn / 1000, 1)} GN`, `${pct(d.efficiency, 0)} fuel efficiency`)}
-      ${card("Fuel use", fmt(d.fluid_rate, 0), "/ s", "", p && `${fmt(p.fluid_rate, 0)} / s`, "and the same of oxidizer")}
+      ${card("Fuel use", fmt(d.fluid_rate, 0), "/ s", "", p && `${fmt(p.fluid_rate, 0)} / s`, `${type.fuel.toLowerCase()}, and the same of ${type.oxidizer.toLowerCase()}`)}
       ${card("Trip time", duration(trip.time), "", duration(old.trips[route].time), pin && duration(pin.trips[route].time), `${perKm(trip)} fuel per km`)}
       ${card("Asteroid exposure", fmt(now.exposure, 1), "×", `${fmt(old.exposure, 1)}×`, pin && `${fmt(pin.exposure, 1)}×`, "estimate; 1× is 14 wide at 100 km/s")}
     </div>
@@ -154,7 +170,7 @@ function renderPlatform(data, design, pinned, showOld, route, out) {
     <div class="chart-grid" id="platform-charts"></div>
     <div class="section-title"><img src="${ICON("thruster_fuel")}" alt="">Trips</div>
     <div class="table-scroll"><table class="results-table">
-      <thead><tr><th>Route</th><th>Time</th><th>Fuel</th><th>Oxidizer</th>${showOld ? "<th>Time in 2.0</th>" : ""}${pin ? "<th>Pinned time</th><th>Pinned fuel</th>" : ""}</tr></thead>
+      <thead><tr><th>Route</th><th>Time</th><th>${type.fuel}</th><th>${type.oxidizer}</th>${showOld ? "<th>Time in 2.0</th>" : ""}${pin ? "<th>Pinned time</th><th>Pinned fuel</th>" : ""}</tr></thead>
       <tbody>${Object.entries(GAME.routes).map(([key, r]) => {
         const t = now.trips[key];
         const fuel = (x) => (x === null ? "–" : fmtFlow(x));
@@ -174,7 +190,7 @@ function renderPlatform(data, design, pinned, showOld, route, out) {
   ];
   const zip = (xs, ys) => xs.map((x, i) => [x, ys[i]]);
   const moves = (x, rules) => x.rules[rules].top_speed > 0;
-  const fillShown = Math.min(80, Math.max(10, design.fill * 100));
+  const fillShown = 100 * Math.min(type.high.fill, Math.max(type.low.fill, design.fill));
   const routeName = GAME.routes[route].name;
 
   $("#platform-charts").append(
@@ -189,13 +205,13 @@ function renderPlatform(data, design, pinned, showOld, route, out) {
       fmtX: kms, fmtY: (y) => `${fmt(y, 2)} km/s²`,
     }),
     lineChart({
-      title: "Top speed by fill level", subtitle: "Nothing changes above 80% full", xLabel: "Thruster fill level (%)", yLabel: "km/s",
+      title: "Top speed by fill level", subtitle: type.high.fill < 1 ? `Nothing changes above ${pct(type.high.fill, 0)} full` : "", xLabel: "Thruster fill level (%)", yLabel: "km/s",
       series: lines((x) => x.throttle.map((r) => [r.fill * 100, r.top_speed]), false),
       fmtX: (x) => `${fmt(x, 0)}% full`, fmtY: kms,
       marker: { x: fillShown, label: kms(now.top_speed) },
     }),
     lineChart({
-      title: "Fuel per trip by fill level", subtitle: `${routeName}; oxidizer is the same again`, xLabel: "Thruster fill level (%)", yLabel: "Units of fuel",
+      title: "Fuel per trip by fill level", subtitle: `${routeName}; ${type.oxidizer.toLowerCase()} is the same again`, xLabel: "Thruster fill level (%)", yLabel: "Units of fuel",
       series: lines((x) => x.throttle.filter((r) => r.trip_fuel !== null).map((r) => [r.fill * 100, r.trip_fuel]), false),
       fmtX: (x) => `${fmt(x, 0)}% full`, fmtY: (y) => `${fmtFlow(y)} fuel`,
       extra: (x) => {

@@ -24,21 +24,79 @@ TICKS_PER_SECOND = 60
 TILE_WEIGHT = 200  # kg
 HUB_WEIGHT = 40_000  # kg
 HUB_SIZE = 8  # tiles, square
-THRUSTER_WIDTH = 4  # tiles
-THRUSTER_LENGTH = 5  # tiles of foundation; the exhaust south of it has to be empty space
-MIN_LENGTH = HUB_SIZE + THRUSTER_LENGTH
 
 QUALITY_MULTIPLIERS = [1.0, 1.3, 1.6, 1.9, 2.5]
 
-# Relative fluid use and efficiency are linear between these two fill levels and flat outside them
-MIN_FILL, MAX_FILL = 0.1, 0.8
-MIN_USAGE, MAX_USAGE = 0.1, 2.0
-EFFICIENCY_AT_MIN, EFFICIENCY_AT_MAX = 1.0, 0.51
 BASE_FLUID_RATE = 60  # units/s of fuel, and the same of oxidizer, at 100% usage and normal quality
 THRUST_PER_FLUID = 100_000 / TICKS_PER_SECOND  # kN per unit/s, in the per-tick units of the game's expression
 
 STATIC_DRAG = 10_000  # kN
 WEIGHT_PENALTY_SCALE = 10_000_000  # kg
+
+
+@dataclass(frozen=True)
+class PerformancePoint:
+    """How a thruster does at one fill level, as in the game's ThrusterPerformancePoint."""
+
+    fill: float
+    usage: float  # fluid use relative to BASE_FLUID_RATE
+    efficiency: float  # thrust per unit of fluid, relative to a nearly empty Space Age thruster
+
+
+@dataclass(frozen=True)
+class ThrusterType:
+    """A kind of thruster. Its use of fluid and efficiency are linear between its two points and flat outside them."""
+
+    name: str
+    icon: str
+    fuel: str
+    oxidizer: str
+    width: int  # tiles
+    length: int  # tiles of foundation; the exhaust south of it has to be empty space
+    low: PerformancePoint
+    high: PerformancePoint
+
+    @property
+    def tiles(self) -> int:
+        """Foundation tiles one thruster covers."""
+        return self.width * self.length
+
+    @property
+    def min_platform_length(self) -> int:
+        """Shortest platform with room for the hub and a row of these."""
+        return HUB_SIZE + self.length
+
+    def _between(self, fill: float, low: float, high: float) -> float:
+        fraction = (fill - self.low.fill) / (self.high.fill - self.low.fill)
+        return low + (high - low) * min(1.0, max(0.0, fraction))
+
+    def usage(self, fill: float) -> float:
+        """Fluid use relative to the base rate. An empty thruster is off."""
+        return 0.0 if fill <= 0 else self._between(fill, self.low.usage, self.high.usage)
+
+    def efficiency(self, fill: float) -> float:
+        """Thrust per unit of fluid, relative to a nearly empty Space Age thruster."""
+        return self._between(fill, self.low.efficiency, self.high.efficiency)
+
+    def max_in_row(self, platform_width: int, margin: int = 0) -> int:
+        """How many fit side by side, leaving `margin` tiles of the south edge free in total."""
+        return max(0, (platform_width - margin) // self.width)
+
+
+DEFAULT_THRUSTER = "thruster"
+THRUSTERS: dict[str, ThrusterType] = {
+    # space-age/prototypes/entity/entities.lua
+    DEFAULT_THRUSTER: ThrusterType(
+        "Thruster",
+        icon="thruster",
+        fuel="Thruster fuel",
+        oxidizer="Thruster oxidizer",
+        width=4,
+        length=5,
+        low=PerformancePoint(fill=0.1, usage=0.1, efficiency=1.0),
+        high=PerformancePoint(fill=0.8, usage=2.0, efficiency=0.51),
+    ),
+}
 
 
 class Rules(StrEnum):
@@ -57,17 +115,26 @@ class Design:
     thrusters: int
     quality: int = 0
     fill: float = 1.0  # level of the emptier of the thrusters' two tanks, 0-1
+    thruster: str = DEFAULT_THRUSTER  # key of THRUSTERS
 
     def __post_init__(self):
         """Reject platforms that can't be built."""
+        if self.thruster not in THRUSTERS:
+            raise ValueError(f"Unknown thruster '{self.thruster}'")
         if self.width < HUB_SIZE:
             raise ValueError(f"The platform must be at least {HUB_SIZE} tiles wide to fit the hub")
-        if self.length < MIN_LENGTH:
-            raise ValueError(f"The platform must be at least {MIN_LENGTH} tiles long to fit the hub and thrusters")
+        shortest, most = self.thruster_type.min_platform_length, self.thruster_type.max_in_row(self.width)
+        if self.length < shortest:
+            raise ValueError(f"The platform must be at least {shortest} tiles long to fit the hub and thrusters")
         if self.thrusters < 1:
             raise ValueError("The platform needs at least 1 thruster")
-        if self.thrusters > max_thrusters(self.width):
-            raise ValueError(f"Only {max_thrusters(self.width)} thrusters fit in a row on a {self.width}-wide platform")
+        if self.thrusters > most:
+            raise ValueError(f"Only {most} thrusters fit in a row on a {self.width}-wide platform")
+
+    @property
+    def thruster_type(self) -> ThrusterType:
+        """The kind of thruster used."""
+        return THRUSTERS[self.thruster]
 
     @property
     def tiles(self) -> int:
@@ -77,7 +144,7 @@ class Design:
     @property
     def usable_tiles(self) -> int:
         """Foundation tiles left over after the hub and the thrusters."""
-        return self.tiles - HUB_SIZE**2 - self.thrusters * THRUSTER_WIDTH * THRUSTER_LENGTH
+        return self.tiles - HUB_SIZE**2 - self.thrusters * self.thruster_type.tiles
 
     @property
     def weight(self) -> int:
@@ -86,32 +153,19 @@ class Design:
 
     @property
     def fluid_rate(self) -> float:
-        """Units/s of thruster fuel used by all the thrusters. They use the same amount of oxidizer."""
-        return self.thrusters * BASE_FLUID_RATE * QUALITY_MULTIPLIERS[self.quality] * fluid_usage(self.fill)
+        """Units/s of fuel used by all the thrusters. They use the same amount of oxidizer."""
+        per_thruster = BASE_FLUID_RATE * QUALITY_MULTIPLIERS[self.quality] * self.thruster_type.usage(self.fill)
+        return self.thrusters * per_thruster
+
+    @property
+    def efficiency(self) -> float:
+        """Thrust per unit of fluid, relative to a nearly empty Space Age thruster."""
+        return self.thruster_type.efficiency(self.fill)
 
     @property
     def thrust(self) -> float:
         """Total thrust in the units of the game's expression: kN, applied per tick (so 1/60 of the in-game figure)."""
-        return self.fluid_rate * thruster_efficiency(self.fill) * THRUST_PER_FLUID
-
-
-def max_thrusters(width: int, margin: int = 0) -> int:
-    """How many thrusters fit side by side, leaving `margin` tiles of the south edge free in total."""
-    return max(0, (width - margin) // THRUSTER_WIDTH)
-
-
-def _fill_fraction(fill: float) -> float:
-    return min(1.0, max(0.0, (fill - MIN_FILL) / (MAX_FILL - MIN_FILL)))
-
-
-def fluid_usage(fill: float) -> float:
-    """Fluid use relative to the base rate, 0.1 to 2. An empty thruster is off."""
-    return 0.0 if fill <= 0 else MIN_USAGE + (MAX_USAGE - MIN_USAGE) * _fill_fraction(fill)
-
-
-def thruster_efficiency(fill: float) -> float:
-    """Thrust per unit of fluid, relative to a nearly empty thruster."""
-    return EFFICIENCY_AT_MIN + (EFFICIENCY_AT_MAX - EFFICIENCY_AT_MIN) * _fill_fraction(fill)
+        return self.fluid_rate * self.efficiency * THRUST_PER_FLUID
 
 
 def _log_cosh(x):

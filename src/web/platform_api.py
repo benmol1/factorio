@@ -1,10 +1,11 @@
 """API routes for the space platform designer."""
 
+from dataclasses import asdict, replace
 from typing import Annotated, Literal
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from src.quality.utils import NUM_TIERS
 from src.space_platform.optimiser import (
@@ -17,18 +18,14 @@ from src.space_platform.optimiser import (
     smallest_for_speed,
 )
 from src.space_platform.physics import (
+    DEFAULT_THRUSTER,
     HUB_SIZE,
-    MAX_FILL,
-    MIN_FILL,
-    MIN_LENGTH,
     ROUTES,
-    THRUSTER_WIDTH,
+    THRUSTERS,
     Design,
     Motion,
     Rules,
     asteroid_exposure,
-    max_thrusters,
-    thruster_efficiency,
     trip_time,
 )
 
@@ -42,10 +39,19 @@ MAX_SIZE = 1000
 router = APIRouter(prefix="/api/platform")
 
 Width = Annotated[int, Field(ge=HUB_SIZE, le=MAX_SIZE)]
-Length = Annotated[int, Field(ge=MIN_LENGTH, le=MAX_SIZE)]
+Length = Annotated[int, Field(ge=HUB_SIZE, le=MAX_SIZE)]
 Quality = Annotated[int, Field(ge=0, le=NUM_TIERS - 1)]
-Fill = Annotated[float, Field(ge=MIN_FILL, le=1)]
+Fill = Annotated[float, Field(gt=0, le=1)]
 Margin = Annotated[int, Field(ge=0, le=MAX_SIZE)]
+
+
+def _known_thruster(key: str) -> str:
+    if key not in THRUSTERS:
+        raise ValueError(f"Unknown thruster '{key}'")
+    return key
+
+
+Thruster = Annotated[str, AfterValidator(_known_thruster)]
 
 
 class DesignRequest(BaseModel):
@@ -54,6 +60,7 @@ class DesignRequest(BaseModel):
     width: Width = 14
     length: Length = 60
     thrusters: Annotated[int, Field(ge=1)] = 3
+    thruster: Thruster = DEFAULT_THRUSTER
     quality: Quality = 0
     fill: Fill = 1.0
 
@@ -89,17 +96,23 @@ class OptimiseRequest(BaseModel):
     mode: Literal["area", "speed"] = "area"
     usable_tiles: Annotated[int, Field(ge=0, le=100_000)] = 700
     target_speed: Annotated[float, Field(gt=0)] = 200
+    thruster: Thruster = DEFAULT_THRUSTER
     quality: Quality = 0
     fill: Fill = 1.0
     edge_margin: Margin = 2
     max_width: Annotated[int, Field(ge=HUB_SIZE, le=200)] = 60
-    min_length: Length = MIN_LENGTH
+    min_length: Length = HUB_SIZE
     max_thrusters: Annotated[int, Field(ge=1)] | None = None
 
 
 def route_data() -> dict:
     """Route names and lengths for the frontend's dropdown."""
     return {key: {"name": r.name, "length": r.length} for key, r in ROUTES.items()}
+
+
+def thruster_data() -> dict:
+    """Thruster types for the frontend's dropdown and labels."""
+    return {key: asdict(t) for key, t in THRUSTERS.items()}
 
 
 def _trips(design: Design, motion: Motion) -> dict:
@@ -111,8 +124,8 @@ def _trips(design: Design, motion: Motion) -> dict:
 def _throttle_sweep(design: Design, route: str) -> list[dict]:
     """Speed and fuel use at each fill level that changes anything, under the 2.1 rules."""
     rows = []
-    for fill in np.linspace(MIN_FILL, MAX_FILL, 71):
-        d = Design(design.width, design.length, design.thrusters, design.quality, float(fill))
+    for fill in np.linspace(design.thruster_type.low.fill, design.thruster_type.high.fill, 71):
+        d = replace(design, fill=float(fill))
         motion = Motion(d)
         time = trip_time(motion, ROUTES[route])
         rows.append(
@@ -128,11 +141,12 @@ def _throttle_sweep(design: Design, route: str) -> list[dict]:
 
 def _width_sweep(design: Design, margin: int) -> list[dict]:
     """Top speed of platforms as long as this one, at each width that fits exactly one more thruster."""
-    first = max(1, max_thrusters(HUB_SIZE, margin))
+    kind = design.thruster_type
+    first = max(1, kind.max_in_row(HUB_SIZE, margin))
     rows = []
-    for n in range(first, max_thrusters(SWEEP_MAX_WIDTH, margin) + 1):
-        width = max(HUB_SIZE, n * THRUSTER_WIDTH + margin)
-        d = Design(width, design.length, n, design.quality, design.fill)
+    for n in range(first, kind.max_in_row(SWEEP_MAX_WIDTH, margin) + 1):
+        width = max(HUB_SIZE, n * kind.width + margin)
+        d = replace(design, width=width, thrusters=n)
         rows.append({"width": width, "thrusters": n, "top_speed": {r.value: Motion(d, r).top_speed for r in Rules}})
     return rows
 
@@ -140,10 +154,12 @@ def _width_sweep(design: Design, margin: int) -> list[dict]:
 def _length_sweep(design: Design) -> list[dict]:
     """Top speed of this platform at other lengths, which changes nothing but its weight."""
     last = max(SWEEP_MAX_LENGTH, 2 * design.length)
-    lengths = sorted({*np.linspace(MIN_LENGTH, last, CURVE_POINTS).astype(int).tolist(), design.length})
+    lengths = sorted(
+        {*np.linspace(design.thruster_type.min_platform_length, last, CURVE_POINTS).astype(int).tolist(), design.length}
+    )
     rows = []
     for length in lengths:
-        d = Design(design.width, length, design.thrusters, design.quality, design.fill)
+        d = replace(design, length=length)
         speeds = {r.value: Motion(d, r).top_speed for r in Rules}
         rows.append({"length": length, "weight": d.weight, "top_speed": speeds})
     return rows
@@ -183,7 +199,7 @@ def evaluate(req: EvaluateRequest) -> dict:
                 "weight": design.weight,
                 # The expression's thrust is per tick; the game's tooltips show it per second
                 "thrust_mn": design.thrust * 60 / 1000,
-                "efficiency": thruster_efficiency(design.fill),
+                "efficiency": design.efficiency,
                 "fluid_rate": design.fluid_rate,
                 "rules": rules_out,
                 "throttle": _throttle_sweep(design, req.route),

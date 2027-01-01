@@ -8,14 +8,12 @@ import math
 from dataclasses import dataclass
 
 from src.space_platform.physics import (
+    DEFAULT_THRUSTER,
     HUB_SIZE,
-    MIN_LENGTH,
-    THRUSTER_LENGTH,
-    THRUSTER_WIDTH,
+    THRUSTERS,
     Design,
     Motion,
     Rules,
-    max_thrusters,
 )
 
 # Whole rows of tiles mean shapes with the same build area differ slightly in size. Shapes this close to the lightest
@@ -34,8 +32,9 @@ class Constraints:
     fill: float = 1.0
     edge_margin: int = 2  # tiles of the south edge kept free of thrusters
     max_width: int = 60
-    min_length: int = MIN_LENGTH
+    min_length: int = HUB_SIZE
     max_thrusters: int | None = None
+    thruster: str = DEFAULT_THRUSTER
 
 
 @dataclass(frozen=True)
@@ -48,9 +47,10 @@ class Candidate:
 
 def _candidate(c: Constraints, width: int, thrusters: int, rules: Rules) -> Candidate:
     """The shortest platform of a given width and thruster count with enough room."""
-    tiles = c.usable_tiles + HUB_SIZE**2 + thrusters * THRUSTER_WIDTH * THRUSTER_LENGTH
-    length = max(c.min_length, MIN_LENGTH, math.ceil(tiles / width))
-    design = Design(width, length, thrusters, c.quality, c.fill)
+    kind = THRUSTERS[c.thruster]
+    tiles = c.usable_tiles + HUB_SIZE**2 + thrusters * kind.tiles
+    length = max(c.min_length, kind.min_platform_length, math.ceil(tiles / width))
+    design = Design(width, length, thrusters, c.quality, c.fill, c.thruster)
     return Candidate(design, Motion(design, rules).top_speed)
 
 
@@ -58,7 +58,7 @@ def candidates(c: Constraints, rules: Rules = Rules.WEIGHT_DRAG) -> list[Candida
     """Every width and thruster count that fits the constraints, narrowest first."""
     found = []
     for width in range(HUB_SIZE, c.max_width + 1):
-        most = max_thrusters(width, c.edge_margin)
+        most = THRUSTERS[c.thruster].max_in_row(width, c.edge_margin)
         if c.max_thrusters is not None:
             most = min(most, c.max_thrusters)
         found += [_candidate(c, width, n, rules) for n in range(1, most + 1)]
