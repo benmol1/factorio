@@ -218,6 +218,7 @@
 
     <!-- Space platform designer -->
     <section class="tab-panel" id="tab-platform">
+      <div class="side-column">
       <form class="panel inputs" id="form-platform">
         <h2>Your design</h2>
         <div class="presets">Presets:
@@ -267,6 +268,72 @@
           <p class="hint">Build area is the room you need for everything except the hub and thrusters. Uses the thruster type, quality and fill level above.</p>
         </fieldset>
       </form>
+
+      <div class="panel formulae">
+        <h2>Formulae</h2>
+        <div class="inset">
+          <h3>Net drive, both versions</h3>
+          <math display="block">
+            <mi>D</mi><mo>=</mo>
+            <mfrac>
+              <mi>F</mi>
+              <mrow><mn>60</mn><mo>(</mo><mn>1</mn><mo>+</mo><mi>W</mi><mo>/</mo><msup><mn>10</mn><mn>7</mn></msup><mo>)</mo></mrow>
+            </mfrac>
+            <mo>−</mo><msup><mn>10</mn><mn>4</mn></msup>
+          </math>
+        </div>
+        <div class="inset">
+          <h3>2.1 rules</h3>
+          <math display="block">
+            <mi>a</mi><mo>=</mo><mfrac><mn>60</mn><mi>W</mi></mfrac>
+            <mrow>
+              <mo>[</mo><mi>D</mi><mo>−</mo><mn>90</mn>
+              <msup><mrow><mo>(</mo><mfrac><mi>W</mi><mn>200</mn></mfrac><mo>)</mo></mrow><mn>0.8</mn></msup>
+              <msup><mrow><mo>(</mo><mfrac><mi>v</mi><mn>60</mn></mfrac><mo>)</mo></mrow><mn>2</mn></msup>
+              <mo>]</mo>
+            </mrow>
+          </math>
+          <math display="block">
+            <msub><mi>v</mi><mi>max</mi></msub><mo>=</mo><mn>60</mn>
+            <msqrt>
+              <mfrac>
+                <mi>D</mi>
+                <mrow><mn>90</mn><msup><mrow><mo>(</mo><mi>W</mi><mo>/</mo><mn>200</mn><mo>)</mo></mrow><mn>0.8</mn></msup></mrow>
+              </mfrac>
+            </msqrt>
+          </math>
+        </div>
+        <div class="inset" id="formulae-old">
+          <h3>2.0 rules</h3>
+          <math display="block">
+            <mi>a</mi><mo>=</mo><mfrac><mn>60</mn><mi>W</mi></mfrac>
+            <mrow>
+              <mo>[</mo><mi>D</mi><mo>−</mo><mn>750</mn><mi>w</mi>
+              <mrow>
+                <mo>(</mo>
+                <msup><mrow><mo>(</mo><mfrac><mi>v</mi><mn>60</mn></mfrac><mo>)</mo></mrow><mn>2</mn></msup>
+                <mo>+</mo><mfrac><mi>v</mi><mn>60</mn></mfrac>
+                <mo>)</mo>
+              </mrow>
+              <mo>]</mo>
+            </mrow>
+          </math>
+          <math display="block">
+            <msub><mi>v</mi><mi>max</mi></msub><mo>=</mo><mn>60</mn>
+            <mrow>
+              <mo>(</mo>
+              <msqrt>
+                <mfrac><mn>1</mn><mn>4</mn></mfrac><mo>+</mo>
+                <mfrac><mi>D</mi><mrow><mn>750</mn><mi>w</mi></mrow></mfrac>
+              </msqrt>
+              <mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac>
+              <mo>)</mo>
+            </mrow>
+          </math>
+        </div>
+        <p class="hint"><i>v</i> speed (km/s), <i>a</i> acceleration (km/s²), <i>F</i> thrust as the game shows it (kN), <i>W</i> weight (kg), <i>w</i> width (tiles). If <i>D</i> ≤ 0 the platform doesn't move.</p>
+      </div>
+      </div>
 
       <div class="panel results">
         <div id="results-platform"><h2>Results</h2></div>

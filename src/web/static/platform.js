@@ -106,6 +106,7 @@ async function updatePlatform() {
   $("#platform-fit").textContent = `${fits} thruster${fits === 1 ? "" : "s"} fit across ${design.width} tiles with ${margin} left free.`;
   $("#unpin-platform").hidden = !pinned;
   $("#target-speed").hidden = field("mode").value !== "speed";
+  $("#formulae-old").hidden = field("show_old").value !== "1";
 
   const out = $("#results-platform");
   const optOut = $("#results-platform-optimiser");

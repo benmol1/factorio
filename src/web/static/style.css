@@ -249,5 +249,8 @@ input[readonly] { opacity: 0.6; cursor: not-allowed; }
 .stat-card .old { color: var(--muted); font-size: 13px; }
 .results-table tr.chosen { background: #ffa21d22 !important; }
 [hidden] { display: none !important; }
-#tab-platform .panel { min-width: 0; }
+#tab-platform .panel, .side-column { min-width: 0; }
+.side-column { display: grid; gap: 16px; }
+.formulae h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.formulae math { margin: 10px 0; font-size: 17px; overflow-x: auto; }
 @media (max-width: 900px) { #tab-platform.active { grid-template-columns: minmax(0, 1fr); } }
